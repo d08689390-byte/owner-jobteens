@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Website Builder | JobTeens Admin</title>
+    <script src="https://cdn.auth0.com/js/auth0-spa-js/2.18/auth0-spa-js.production.js"></script>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;color:#0f172a}
+    header{background:#0f172a;color:#fff;padding:1rem;display:flex;justify-content:space-between;align-items:center}
+    header a,header button{color:#fff;background:#1e293b;border:1px solid #334155;padding:.4rem .8rem;border-radius:6px;text-decoration:none;cursor:pointer}
+    main{display:none;max-width:1100px;margin:1.5rem auto;padding:0 1rem;grid-template-columns:1fr 1fr;gap:1.25rem}
+    @media(max-width:850px){main{grid-template-columns:1fr}}
+    .panel{background:#fff;padding:1.25rem;border-radius:10px;border:1px solid #e2e8f0}
+    label{display:block;font-size:.82rem;font-weight:600;margin:.65rem 0 .25rem;color:#334155}
+    input,textarea,select{width:100%;padding:.5rem;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font:inherit}
+    button{background:#2563eb;color:#fff;border:none;padding:.6rem 1rem;border-radius:6px;font-weight:600;cursor:pointer;margin-top:.75rem}
+    .preview-box{border:2px dashed #cbd5e1;border-radius:10px;padding:1.25rem;background:#f8fafc}
+    .banner-prev{padding:.6rem;border-radius:6px;font-size:.88rem;font-weight:600;margin-bottom:1rem;text-align:center}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>JobTeens — Website Builder</strong>
+    <div><a href="/index.html">← Hub</a> <a href="/jobs.html">Jobs</a> <a href="https://jobteens.co.uk">Main Site</a> <button id="outBtn">Log Out</button></div>
+  </header>
+
+  <main id="builder">
+    <!-- Editor Controls -->
+    <div class="panel">
+      <h2 style="margin-top:0">Edit Main Website (`jobteens.co.uk`)</h2>
+      <form id="cfgForm">
+        <label>Top Announcement Banner (leave blank to hide)</label>
+        <input id="cBanner" placeholder="e.g. New summer roles added across Leicester & the UK!">
+
+        <label>Hero Heading (`<h1>`)</label>
+        <input id="cTitle" value="JobTeens">
+
+        <label>Welcome Subtitle</label>
+        <textarea id="cSub" rows="2">Welcome to JobTeens — a UK-focused job board for ages 13–17 (and up to 25 for neurodivergent applicants).</textarea>
+
+        <label>Primary Button / Brand Color</label>
+        <input id="cColor" type="color" value="#2563eb" style="height:40px;padding:2px">
+
+        <label>Discord Invite URL</label>
+        <input id="cDiscord" placeholder="https://discord.gg...">
+
+        <label>Show Adblocker Notice Modal?</label>
+        <select id="cAdblock"><option value="true">Enabled</option><option value="false">Disabled</option></select>
+
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button type="button" id="loadBtn" style="background:#475569">Load Live Config</button>
+          <button type="submit">Download site-config.js</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Live Visual Preview -->
+    <div class="panel">
+      <h2 style="margin-top:0">Live Preview</h2>
+      <div class="preview-box">
+        <div id="pBanner" class="banner-prev" style="background:#dbeafe;color:#1e40af;display:none"></div>
+        <h1 id="pTitle" style="margin:0 0 .5rem">JobTeens</h1>
+        <p id="pSub" style="color:#475569;margin:0 0 1.25rem"></p>
+        <span id="pBtn" style="display:inline-block;padding:.55rem 1rem;border-radius:6px;color:#fff;font-weight:600;font-size:.9rem">Apply Filter</span>
+        <div style="margin-top:1rem;font-size:.85rem;color:#64748b">Discord: <span id="pDisc">Default</span></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (async()=>{
+      const ADMINS=['admin@jobteens.co.uk']; // Replace with your admin email(s)
+      const c=await auth0.createAuth0Client({domain:'https://auth0.com',clientId:'7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',cacheLocation:'localstorage',authorizationParams:{redirect_uri:location.origin}});
+      if(!(await c.isAuthenticated())){location.href='/index.html';return;}
+      const u=await c.getUser(),em=(u?.email||'').toLowerCase(),r=u?.['https://jobteens.co.uk']||[];
+      if(!ADMINS.includes(em)&&!r.includes('admin')){location.href='https://jobteens.co.uk';return;}
+
+      builder.style.display='grid';
+      outBtn.onclick=()=>c.logout({logoutParams:{returnTo:location.origin}});
+
+      function updatePreview(){
+        pBanner.style.display=cBanner.value.trim()?'block':'none';
+        pBanner.textContent=cBanner.value;
+        pTitle.textContent=cTitle.value||'JobTeens';
+        pSub.textContent=cSub.value;
+        pBtn.style.background=cColor.value;
+        pDisc.textContent=cDiscord.value||'Unchanged';
+      }
+
+      ['cBanner','cTitle','cSub','cColor','cDiscord'].forEach(id=>document.getElementById(id).addEventListener('input',updatePreview));
+      updatePreview();
+
+      loadBtn.onclick=async()=>{
+        try{
+          const m=await import('https://jobteens.co.uk);
+          const cfg=m.siteConfig||window.siteConfig||{};
+          cBanner.value=cfg.announcement||'';cTitle.value=cfg.heroTitle||'JobTeens';
+          cSub.value=cfg.heroSubtitle||'';cColor.value=cfg.primaryColor||'#2563eb';
+          cDiscord.value=cfg.discordUrl||'';cAdblock.value=String(cfg.showAdblockModal!==false);
+          updatePreview();
+        }catch(e){alert('No site-config.js on main site yet—export one below!');}
+      };
+
+      cfgForm.onsubmit=ev=>{
+        ev.preventDefault();
+        const cfg={announcement:cBanner.value.trim(),heroTitle:cTitle.value.trim(),heroSubtitle:cSub.value.trim(),primaryColor:cColor.value,discordUrl:cDiscord.value.trim(),showAdblockModal:cAdblock.value==='true'};
+        const code=`export const siteConfig = ${JSON.stringify(cfg,null,2)};\nwindow.siteConfig = siteConfig;\n`;
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
+        a.download='site-config.js';
+        a.click();
+      };
+    })();
+  </script>
+</body>
+</html>
