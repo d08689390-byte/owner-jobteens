@@ -33,6 +33,19 @@
         <label>Top Announcement Banner (leave blank to hide)</label>
         <input id="cBanner" placeholder="e.g. New summer roles added across Leicester & the UK!">
 
+        <!-- Add inside #cfgForm in website-builder.html -->
+<fieldset style="border:1px solid #cbd5e1;border-radius:8px;padding:.75rem;margin-top:1rem">
+  <legend style="font-size:.8rem;font-weight:700;padding:0 .4rem">GitHub Auto-Publish Settings (Saved in Browser)</legend>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+    <input id="ghOwner" placeholder="GitHub Owner (e.g. yourname)" required>
+    <input id="ghRepo" placeholder="Main Repo (e.g. jobteens.co.uk)" required>
+  </div>
+  <input id="ghToken" type="password" placeholder="GitHub Fine-Grained Token (github_pat_...)" style="margin-top:.5rem" required>
+</fieldset>
+
+<button type="submit" id="pubBtn">Publish Live to jobteens.co.uk</button>
+
+
         <label>Hero Heading (`<h1>`)</label>
         <input id="cTitle" value="JobTeens">
 
