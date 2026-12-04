@@ -56,6 +56,25 @@
   </main>
 
   <script>
+    import { publishFileToGitHub } from './assets/js/github-sync.js';
+
+exBtn.textContent = 'Publish Jobs Live';
+exBtn.onclick = async () => {
+  exBtn.disabled = true;
+  exBtn.textContent = 'Publishing...';
+  try {
+    const activeJobs = jobs.filter(j => j.active);
+    const code = `export const jobs = ${JSON.stringify(activeJobs, null, 2)};\nwindow.jobsData = jobs;\n`;
+    await publishFileToGitHub('assets/js/jobs-data.js', code, 'Update jobs-data.js via Admin Portal');
+    alert('Jobs published live to jobteens.co.uk!');
+  } catch (err) {
+    alert('Publish error: ' + err.message);
+  } finally {
+    exBtn.disabled = false;
+    exBtn.textContent = 'Publish Jobs Live';
+  }
+};
+
     (async()=>{
       const ADMINS=['admin@jobteens.co.uk']; // Replace with your admin email(s)
       const c=await auth0.createAuth0Client({domain:'https://auth0.com',clientId:'7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',cacheLocation:'localstorage',authorizationParams:{redirect_uri:location.origin}});
