@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Portal | JobTeens UK</title>
+    <script src="https://cdn.auth0.com/js/auth0-spa-js/2.18/auth0-spa-js.production.js"></script>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;color:#0f172a}
+    header{background:#0f172a;color:#fff;padding:1rem;display:flex;justify-content:space-between;align-items:center}
+    header a,header button{color:#fff;background:#1e293b;border:1px solid #334155;padding:.4rem .8rem;border-radius:6px;text-decoration:none;cursor:pointer}
+    .card{max-width:440px;margin:3rem auto;background:#fff;padding:1.75rem;border-radius:10px;border:1px solid #e2e8f0;text-align:center}
+    .warn{background:#fef3c7;color:#92400e;padding:.75rem;border-radius:6px;font-size:.88rem;margin:1rem 0;text-align:left}
+    .err{display:none;background:#fee2e2;color:#b91c1c;padding:.75rem;border-radius:6px;margin-bottom:1rem}
+    .btn{display:inline-block;background:#2563eb;color:#fff;border:none;padding:.65rem 1.2rem;border-radius:6px;font-weight:600;text-decoration:none;cursor:pointer}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>JobTeens Admin</strong>
+    <div><a href="https://jobteens.co.uk">Main Site</a> <a href="https://employers.jobteens.co.uk">Employers</a> <button id="outBtn" hidden>Log Out</button></div>
+  </header>
+
+  <div id="loginBox" class="card">
+    <h2 style="margin-top:0">Admin Sign In</h2>
+    <div class="warn"><strong>Employer?</strong> Employers cannot log in here. Go to <a href="https://employers.jobteens.co.uk">employers.jobteens.co.uk</a>.</div>
+    <div id="err" class="err"></div>
+    <button id="inBtn" class="btn" style="width:100%">Log in as Admin</button>
+  </div>
+
+  <div id="hubBox" class="card" style="display:none">
+    <h2 style="margin-top:0">Admin Control Centre</h2>
+    <p id="adminInfo" style="color:#64748b"></p>
+    <a href="/jobs.html" class="btn" style="width:100%;box-sizing:border-box">Manage Job Listings →</a>
+  </div>
+
+  <script>
+    (async()=>{
+      const ADMINS=['admin@jobteens.co.uk']; // Replace with your admin email(s)
+      const c=await auth0.createAuth0Client({domain:'https://auth0.com',clientId:'7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',cacheLocation:'localstorage',authorizationParams:{redirect_uri:location.origin}});
+      if(location.search.includes('code=')){await c.handleRedirectCallback();history.replaceState({},'',location.pathname);}
+      inBtn.onclick=()=>c.loginWithRedirect();
+      outBtn.onclick=()=>c.logout({logoutParams:{returnTo:location.origin}});
+      if(await c.isAuthenticated()){
+        const u=await c.getUser(),em=(u?.email||'').toLowerCase(),r=u?.['https://jobteens.co.uk']||[];
+        if(!ADMINS.includes(em)&&!r.includes('admin')){err.textContent='Admins only. Redirecting to employers.jobteens.co.uk...';err.style.display='block';setTimeout(()=>location.href='https://jobteens.co.uk',2000);return;}
+        loginBox.style.display='none';hubBox.style.display='block';outBtn.hidden=false;
+        adminInfo.textContent='Signed in as '+em;
+      }
+    })();
+  </script>
+</body>
+</html>
