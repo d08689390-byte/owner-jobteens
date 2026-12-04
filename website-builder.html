@@ -126,5 +126,48 @@
       };
     })();
   </script>
+
+<script type="module">
+  import { getGhConfig, saveGhConfig, publishFileToGitHub } from './assets/js/github-sync.js';
+
+  // Pre-fill saved GitHub credentials
+  const savedGh = getGhConfig();
+  ghOwner.value = savedGh.owner;
+  ghRepo.value = savedGh.repo;
+  ghToken.value = savedGh.token;
+
+  cfgForm.onsubmit = async (ev) => {
+    ev.preventDefault();
+    saveGhConfig({ owner: ghOwner.value.trim(), repo: ghRepo.value.trim(), branch: 'main', token: ghToken.value.trim() });
+
+    pubBtn.disabled = true;
+    pubBtn.textContent = 'Publishing...';
+
+    try {
+      const cfg = {
+        announcement: cBanner.value.trim(),
+        heroTitle: cTitle.value.trim(),
+        heroSubtitle: cSub.value.trim(),
+        primaryColor: cColor.value,
+        discordUrl: cDiscord.value.trim(),
+        showAdblockModal: cAdblock.value === 'true'
+      };
+      const code = `export const siteConfig = ${JSON.stringify(cfg, null, 2)};\nwindow.siteConfig = siteConfig;\n`;
+      await publishFileToGitHub('assets/js/site-config.js', code, 'Update site-config.js via Admin Website Builder');
+      alert('Published! Your changes will appear on jobteens.co.uk in ~30 seconds.');
+    } catch (err) {
+      alert('Publish error: ' + err.message);
+    } finally {
+      pubBtn.disabled = false;
+      pubBtn.textContent = 'Publish Live to jobteens.co.uk';
+    }
+  };
+</script>
+
+
+
+
+
+  
 </body>
 </html>
