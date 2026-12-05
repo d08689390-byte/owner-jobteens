@@ -1,6 +1,7 @@
 import { Octokit } from "https://esm.sh/octokit";
 
 const CFG_KEY = "jt_gh_sync";
+const API_HEADERS = { "X-GitHub-Api-Version": "2026-03-10" };
 
 export function getGhConfig() {
   return JSON.parse(localStorage.getItem(CFG_KEY) || '{"owner":"","repo":"jobteens.co.uk","branch":"","token":""}');
@@ -29,33 +30,54 @@ export async function publishFileToGitHub(filePath, contentString, commitMessage
   }
 
   const octokit = new Octokit({ auth: token });
-  const headers = { "X-GitHub-Api-Version": "2026-03-10" };
 
-  // 1. Check if the file already exists to get its current SHA
+  // 1. Verify the token works (using GET /user from the docs)
+  try {
+    await octokit.request("GET /user", { headers: API_HEADERS });
+  } catch (err) {
+    throw new Error(`Token check failed (${err.status || "network"}): ${err.message}`);
+  }
+
+  // 2. Detect default branch (main vs master) if not set
+  let targetBranch = branch;
+  if (!targetBranch) {
+    const { data: repoData } = await octokit.request("GET /repos/{owner}/{repo}", {
+      owner,
+      repo,
+      headers: API_HEADERS
+    });
+    targetBranch = repoData.default_branch || "main";
+  }
+
+  // 3. Look up existing file SHA if it already exists
   let sha;
   try {
-    const getParams = { owner, repo, path: filePath, headers };
-    if (branch) getParams.ref = branch;
-    const { data } = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", getParams);
+    const { data } = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+      owner,
+      repo,
+      path: filePath,
+      ref: targetBranch,
+      headers: API_HEADERS
+    });
     sha = data.sha;
   } catch (err) {
     if (err.status !== 404) {
-      throw new Error(`GitHub lookup failed (${err.status || "network"}): ${err.message}`);
+      throw new Error(`File lookup failed (${err.status}): ${err.message}`);
     }
   }
 
-  // 2. Create or update the file in the repository
-  const putParams = {
+  // 4. Create or update the file in your main repo
+  const { data } = await octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
     owner,
     repo,
     path: filePath,
     message: commitMessage,
     content: toBase64Utf8(contentString),
-    headers
-  };
-  if (branch) putParams.branch = branch;
-  if (sha) putParams.sha = sha;
+    branch: targetBranch,
+    ...(sha ? { sha } : {}),
+    headers: API_HEADERS
+  });
 
-  const { data } = await octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", putParams);
   return data;
 }
+
