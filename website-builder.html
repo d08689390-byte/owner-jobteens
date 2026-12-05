@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Website Builder | JobTeens Admin</title>
-    <script src="https://cdn.auth0.com/js/auth0-spa-js/2.18/auth0-spa-js.production.js"></script>
+  <script src="https://auth0.com"></script>
   <style>
     body{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;color:#0f172a}
     header{background:#0f172a;color:#fff;padding:1rem;display:flex;justify-content:space-between;align-items:center}
@@ -26,49 +26,43 @@
   </header>
 
   <main id="builder">
-    <!-- Editor Controls -->
     <div class="panel">
-      <h2 style="margin-top:0">Edit Main Website (`jobteens.co.uk`)</h2>
+      <h2 style="margin-top:0">Edit Main Website (jobteens.co.uk)</h2>
       <form id="cfgForm">
-        <label>Top Announcement Banner (leave blank to hide)</label>
+        <label for="cBanner">Top Announcement Banner (leave blank to hide)</label>
         <input id="cBanner" placeholder="e.g. New summer roles added across Leicester & the UK!">
 
-        <!-- Add inside #cfgForm in website-builder.html -->
-<fieldset style="border:1px solid #cbd5e1;border-radius:8px;padding:.75rem;margin-top:1rem">
-  <legend style="font-size:.8rem;font-weight:700;padding:0 .4rem">GitHub Auto-Publish Settings (Saved in Browser)</legend>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
-    <input id="ghOwner" placeholder="GitHub Owner (e.g. yourname)" required>
-    <input id="ghRepo" placeholder="Main Repo (e.g. jobteens.co.uk)" required>
-  </div>
-  <input id="ghToken" type="password" placeholder="GitHub Fine-Grained Token (github_pat_...)" style="margin-top:.5rem" required>
-</fieldset>
-
-<button type="submit" id="pubBtn">Publish Live to jobteens.co.uk</button>
-
-
-        <label>Hero Heading (`<h1>`)</label>
+        <label for="cTitle">Main Hero Heading</label>
         <input id="cTitle" value="JobTeens">
 
-        <label>Welcome Subtitle</label>
+        <label for="cSub">Welcome Subtitle</label>
         <textarea id="cSub" rows="2">Welcome to JobTeens — a UK-focused job board for ages 13–17 (and up to 25 for neurodivergent applicants).</textarea>
 
-        <label>Primary Button / Brand Color</label>
+        <label for="cColor">Primary Button / Brand Color</label>
         <input id="cColor" type="color" value="#2563eb" style="height:40px;padding:2px">
 
-        <label>Discord Invite URL</label>
+        <label for="cDiscord">Discord Invite URL</label>
         <input id="cDiscord" placeholder="https://discord.gg...">
 
-        <label>Show Adblocker Notice Modal?</label>
+        <label for="cAdblock">Show Adblocker Notice Modal?</label>
         <select id="cAdblock"><option value="true">Enabled</option><option value="false">Disabled</option></select>
+
+        <fieldset style="border:1px solid #cbd5e1;border-radius:8px;padding:.75rem;margin-top:1rem">
+          <legend style="font-size:.8rem;font-weight:700;padding:0 .4rem">GitHub Auto-Publish Settings (Saved in Browser)</legend>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+            <input id="ghOwner" placeholder="GitHub Username/Org *" required>
+            <input id="ghRepo" placeholder="Main Repo (jobteens.co.uk) *" required>
+          </div>
+          <input id="ghToken" type="password" placeholder="GitHub Token (github_pat_...) *" style="margin-top:.5rem" required>
+        </fieldset>
 
         <div style="display:flex;gap:.5rem;flex-wrap:wrap">
           <button type="button" id="loadBtn" style="background:#475569">Load Live Config</button>
-          <button type="submit">Download site-config.js</button>
+          <button type="submit" id="pubBtn">Publish Live to jobteens.co.uk</button>
         </div>
       </form>
     </div>
 
-    <!-- Live Visual Preview -->
     <div class="panel">
       <h2 style="margin-top:0">Live Preview</h2>
       <div class="preview-box">
@@ -81,93 +75,64 @@
     </div>
   </main>
 
-  <script>
-    (async()=>{
-      const ADMINS=['admin@jobteens.co.uk']; // Replace with your admin email(s)
-      const c=await auth0.createAuth0Client({domain:'https://dev-yvlegzq228y4jjem.uk.auth0.com',clientId:'7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',cacheLocation:'localstorage',authorizationParams:{redirect_uri:location.origin}});
-      if(!(await c.isAuthenticated())){location.href='/index.html';return;}
-      const u=await c.getUser(),em=(u?.email||'').toLowerCase(),r=u?.['https://jobteens.co.uk']||[];
-      if(!ADMINS.includes(em)&&!r.includes('admin')){location.href='https://jobteens.co.uk';return;}
+  <script type="module">
+    import { getGhConfig, saveGhConfig, publishFileToGitHub } from './assets/js/github-sync.js';
 
-      builder.style.display='grid';
-      outBtn.onclick=()=>c.logout({logoutParams:{returnTo:location.origin}});
+    const ADMINS = ['admin@jobteens.co.uk']; // Replace with your admin email(s)
+    const c = await auth0.createAuth0Client({
+      domain: 'dev-yvlegzq228y4jjem.uk.auth0.com',
+      clientId: '7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',
+      cacheLocation: 'localstorage',
+      authorizationParams: { redirect_uri: location.origin }
+    });
 
-      function updatePreview(){
-        pBanner.style.display=cBanner.value.trim()?'block':'none';
-        pBanner.textContent=cBanner.value;
-        pTitle.textContent=cTitle.value||'JobTeens';
-        pSub.textContent=cSub.value;
-        pBtn.style.background=cColor.value;
-        pDisc.textContent=cDiscord.value||'Unchanged';
-      }
+    if (!(await c.isAuthenticated())) { location.href = '/index.html'; }
+    const u = await c.getUser(), em = (u?.email || '').toLowerCase(), r = u?.['https://jobteens.co.uk'] || [];
+    if (!ADMINS.includes(em) && !r.includes('admin')) { location.href = 'https://jobteens.co.uk'; }
 
-      ['cBanner','cTitle','cSub','cColor','cDiscord'].forEach(id=>document.getElementById(id).addEventListener('input',updatePreview));
-      updatePreview();
+    builder.style.display = 'grid';
+    outBtn.onclick = () => c.logout({ logoutParams: { returnTo: location.origin } });
 
-      loadBtn.onclick=async()=>{
-        try{
-          const m=await import('https://jobteens.co.uk);
-          const cfg=m.siteConfig||window.siteConfig||{};
-          cBanner.value=cfg.announcement||'';cTitle.value=cfg.heroTitle||'JobTeens';
-          cSub.value=cfg.heroSubtitle||'';cColor.value=cfg.primaryColor||'#2563eb';
-          cDiscord.value=cfg.discordUrl||'';cAdblock.value=String(cfg.showAdblockModal!==false);
-          updatePreview();
-        }catch(e){alert('No site-config.js on main site yet—export one below!');}
-      };
+    const savedGh = getGhConfig();
+    ghOwner.value = savedGh.owner;
+    ghRepo.value = savedGh.repo;
+    ghToken.value = savedGh.token;
 
-      cfgForm.onsubmit=ev=>{
-        ev.preventDefault();
-        const cfg={announcement:cBanner.value.trim(),heroTitle:cTitle.value.trim(),heroSubtitle:cSub.value.trim(),primaryColor:cColor.value,discordUrl:cDiscord.value.trim(),showAdblockModal:cAdblock.value==='true'};
-        const code=`export const siteConfig = ${JSON.stringify(cfg,null,2)};\nwindow.siteConfig = siteConfig;\n`;
-        const a=document.createElement('a');
-        a.href=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
-        a.download='site-config.js';
-        a.click();
-      };
-    })();
-  </script>
-
-<script type="module">
-  import { getGhConfig, saveGhConfig, publishFileToGitHub } from './assets/js/github-sync.js';
-
-  // Pre-fill saved GitHub credentials
-  const savedGh = getGhConfig();
-  ghOwner.value = savedGh.owner;
-  ghRepo.value = savedGh.repo;
-  ghToken.value = savedGh.token;
-
-  cfgForm.onsubmit = async (ev) => {
-    ev.preventDefault();
-    saveGhConfig({ owner: ghOwner.value.trim(), repo: ghRepo.value.trim(), branch: 'main', token: ghToken.value.trim() });
-
-    pubBtn.disabled = true;
-    pubBtn.textContent = 'Publishing...';
-
-    try {
-      const cfg = {
-        announcement: cBanner.value.trim(),
-        heroTitle: cTitle.value.trim(),
-        heroSubtitle: cSub.value.trim(),
-        primaryColor: cColor.value,
-        discordUrl: cDiscord.value.trim(),
-        showAdblockModal: cAdblock.value === 'true'
-      };
-      const code = `export const siteConfig = ${JSON.stringify(cfg, null, 2)};\nwindow.siteConfig = siteConfig;\n`;
-      await publishFileToGitHub('assets/js/site-config.js', code, 'Update site-config.js via Admin Website Builder');
-      alert('Published! Your changes will appear on jobteens.co.uk in ~30 seconds.');
-    } catch (err) {
-      alert('Publish error: ' + err.message);
-    } finally {
-      pubBtn.disabled = false;
-      pubBtn.textContent = 'Publish Live to jobteens.co.uk';
+    function updatePreview() {
+      pBanner.style.display = cBanner.value.trim() ? 'block' : 'none';
+      pBanner.textContent = cBanner.value;
+      pTitle.textContent = cTitle.value || 'JobTeens';
+      pSub.textContent = cSub.value;
+      pBtn.style.background = cColor.value;
+      pDisc.textContent = cDiscord.value || 'Default';
     }
-  };
-</script>
 
+    ['cBanner', 'cTitle', 'cSub', 'cColor', 'cDiscord'].forEach(id => document.getElementById(id).addEventListener('input', updatePreview));
+    updatePreview();
 
+    loadBtn.onclick = async () => {
+      try {
+        const m = await import(`https://jobteens.co.uk{Date.now()}`);
+        const cfg = m.siteConfig || window.siteConfig || {};
+        cBanner.value = cfg.announcement || ''; cTitle.value = cfg.heroTitle || 'JobTeens';
+        cSub.value = cfg.heroSubtitle || ''; cColor.value = cfg.primaryColor || '#2563eb';
+        cDiscord.value = cfg.discordUrl || ''; cAdblock.value = String(cfg.showAdblockModal !== false);
+        updatePreview();
+      } catch (e) { alert('Could not load live config: ' + e.message); }
+    };
 
-
-
-  
+    cfgForm.onsubmit = async ev => {
+      ev.preventDefault();
+      saveGhConfig({ owner: ghOwner.value.trim(), repo: ghRepo.value.trim(), branch: 'main', token: ghToken.value.trim() });
+      pubBtn.disabled = true; pubBtn.textContent = 'Publishing...';
+      try {
+        const cfg = { announcement: cBanner.value.trim(), heroTitle: cTitle.value.trim(), heroSubtitle: cSub.value.trim(), primaryColor: cColor.value, discordUrl: cDiscord.value.trim(), showAdblockModal: cAdblock.value === 'true' };
+        const code = `export const siteConfig = ${JSON.stringify(cfg, null, 2)};\nwindow.siteConfig = siteConfig;\n`;
+        await publishFileToGitHub('assets/js/site-config.js', code, 'Update site-config.js via Admin Website Builder');
+        alert('Published! Changes will appear on jobteens.co.uk in ~30 seconds.');
+      } catch (err) { alert('Publish error: ' + err.message); }
+      finally { pubBtn.disabled = false; pubBtn.textContent = 'Publish Live to jobteens.co.uk'; }
+    };
+  </script>
 </body>
 </html>
