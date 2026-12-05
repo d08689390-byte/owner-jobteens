@@ -40,13 +40,13 @@
   <script>
     (async()=>{
       const ADMINS=['admin@jobteens.co.uk']; // Replace with your admin email(s)
-      const c=await auth0.createAuth0Client({domain:'https://auth0.com',clientId:'7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',cacheLocation:'localstorage',authorizationParams:{redirect_uri:location.origin}});
+      const c=await auth0.createAuth0Client({domain:'dev-yvlegzq228y4jjem.uk.auth0.com',clientId:'7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',cacheLocation:'localstorage',authorizationParams:{redirect_uri:location.origin}});
       if(location.search.includes('code=')){await c.handleRedirectCallback();history.replaceState({},'',location.pathname);}
       inBtn.onclick=()=>c.loginWithRedirect();
       outBtn.onclick=()=>c.logout({logoutParams:{returnTo:location.origin}});
       if(await c.isAuthenticated()){
-        const u=await c.getUser(),em=(u?.email||'').toLowerCase(),r=u?.['https://jobteens.co.uk']||[];
-        if(!ADMINS.includes(em)&&!r.includes('admin')){err.textContent='Admins only. Redirecting to employers.jobteens.co.uk...';err.style.display='block';setTimeout(()=>location.href='https://jobteens.co.uk',2000);return;}
+        const u=await c.getUser(),em=(u?.email||'').toLowerCase(),r=u?.['https://employers.jobteens.co.uk']||[];
+        if(!ADMINS.includes(em)&&!r.includes('admin')){err.textContent='Admins only. Redirecting to employers.jobteens.co.uk...';err.style.display='block';setTimeout(()=>location.href='https://employers.jobteens.co.uk',2000);return;}
         loginBox.style.display='none';hubBox.style.display='block';outBtn.hidden=false;
         adminInfo.textContent='Signed in as '+em;
       }
