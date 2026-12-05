@@ -5,7 +5,12 @@ export function getGhConfig() {
 }
 
 export function saveGhConfig(cfg) {
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  localStorage.setItem(CFG_KEY, JSON.stringify({
+    owner: (cfg.owner || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, ''),
+    repo: (cfg.repo || '').trim().replace(/^https?:\/\/github\.com\/[^/]+\//i, '').replace(/\.git$/i, '').replace(/\/+$/, ''),
+    branch: (cfg.branch || 'main').trim() || 'main',
+    token: (cfg.token || '').trim()
+  }));
 }
 
 export async function publishFileToGitHub(filePath, contentString, commitMessage) {
@@ -22,7 +27,7 @@ export async function publishFileToGitHub(filePath, contentString, commitMessage
   };
 
   let sha = null;
-  const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch || 'main')}`, { headers });
+  const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
   if (getRes.ok) {
     sha = (await getRes.json()).sha;
   } else if (getRes.status !== 404) {
@@ -36,7 +41,7 @@ export async function publishFileToGitHub(filePath, contentString, commitMessage
     body: JSON.stringify({
       message: commitMessage,
       content: base64Content,
-      branch: branch || 'main',
+      branch,
       ...(sha ? { sha } : {})
     })
   });
