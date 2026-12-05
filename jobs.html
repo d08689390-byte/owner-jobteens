@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Manage Jobs | JobTeens Admin</title>
-  <script>https://cdn.auth0.com/js/auth0-spa-js/2.18/auth0-spa-js.production.js</script> 
+  <script src="https://cdn.auth0.com/js/auth0-spa-js/2.18/auth0-spa-js.production.js"></script>
   <style>
     body{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;color:#0f172a}
-    header{background:#0f172a;color:#fff;padding:1rem;display:flex;justify-content:space-between;align-items:center}
-    header a,header button{color:#fff;background:#1e293b;border:1px solid #334155;padding:.4rem .8rem;border-radius:6px;text-decoration:none;cursor:pointer}
+    header{background:#0f172a;color:#fff;padding:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}
+    header a,header button{color:#fff;background:#1e293b;border:1px solid #334155;padding:.4rem .8rem;border-radius:6px;text-decoration:none;cursor:pointer;font-size:.85rem}
     main{display:none;max-width:1000px;margin:1.5rem auto;padding:0 1rem}
     .panel{background:#fff;padding:1.25rem;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:1rem}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem;margin-bottom:.6rem}
     input,select,textarea{width:100%;padding:.45rem;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font:inherit}
     button{background:#2563eb;color:#fff;border:none;padding:.5rem .9rem;border-radius:6px;font-weight:600;cursor:pointer}
+    button:disabled{opacity:.6;cursor:not-allowed}
     table{width:100%;border-collapse:collapse;font-size:.88rem}
     th,td{padding:.6rem;border-bottom:1px solid #e2e8f0;text-align:left}
   </style>
@@ -21,7 +22,12 @@
 <body>
   <header>
     <strong>JobTeens Admin — Job Manager</strong>
-    <div><a href="/index.html">← Hub</a> <a href="/website-builder.html">Website Builder</a> <a href="https://jobteens.co.uk">Main Site</a> <button id="outBtn">Log Out</button></div>
+    <div>
+      <a href="/index.html">← Hub</a>
+      <a href="/website-builder.html">Website Builder</a>
+      <a href="https://jobteens.co.uk">Main Site</a>
+      <button id="outBtn" type="button">Log Out</button>
+    </div>
   </header>
 
   <main id="dash">
@@ -33,7 +39,14 @@
           <input id="t" placeholder="Job Title *" required>
           <input id="e" placeholder="Employer *" required>
           <input id="l" placeholder="Location (e.g. Leicester, LE3) *" required>
-          <select id="a"><option value="13">13+</option><option value="14">14+</option><option value="15">15+</option><option value="16">16+</option><option value="17">17+</option><option value="18-25">18–25 ND</option></select>
+          <select id="a">
+            <option value="13">13+</option>
+            <option value="14">14+</option>
+            <option value="15">15+</option>
+            <option value="16">16+</option>
+            <option value="17">17+</option>
+            <option value="18-25">18–25 ND</option>
+          </select>
           <input id="w" type="number" step="0.01" min="0" placeholder="Hourly Wage £ *" required>
           <input id="g" placeholder="Tags (comma-separated)">
         </div>
@@ -46,19 +59,34 @@
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem">
         <h3 style="margin:0">Available Jobs (<span id="cnt">0</span>)</h3>
-        <div style="display:flex;gap:.5rem">
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
           <button type="button" id="ldBtn" style="background:#475569">Load Live Jobs</button>
+          <button type="button" id="dlBtn" style="background:#0f172a">Download jobs-data.js</button>
           <button type="button" id="pubBtn">Publish Jobs Live</button>
         </div>
       </div>
-      <table><thead><tr><th>Title</th><th>Employer</th><th>Location</th><th>Age</th><th>Wage</th><th>Status</th><th>Actions</th></tr></thead><tbody id="tb"></tbody></table>
+
+      <div class="grid" style="background:#f8fafc;padding:.65rem;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:.75rem">
+        <input id="ghOwner" placeholder="GitHub Username/Org">
+        <input id="ghRepo" placeholder="Main Repo (jobteens.co.uk)">
+        <input id="ghToken" type="password" placeholder="GitHub Token (github_pat_...)">
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Title</th><th>Employer</th><th>Location</th><th>Age</th><th>Wage</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="tb"></tbody>
+      </table>
     </div>
   </main>
 
   <script type="module">
-    import { publishFileToGitHub } from './assets/js/github-sync.js';
+    import { getGhConfig, saveGhConfig, publishFileToGitHub } from './assets/js/github-sync.js';
 
-    const ADMINS = ['admin@jobteens.co.uk']; // Replace with your admin email(s)
+    // Replace with the exact admin email you use in website-builder.html
+    const ADMINS = ['admin@jobteens.co.uk'];
+
     const c = await auth0.createAuth0Client({
       domain: 'dev-yvlegzq228y4jjem.uk.auth0.com',
       clientId: '7RVrz4QVQnx5KYvWQgbFgAqpYrgmK19I',
@@ -66,57 +94,155 @@
       authorizationParams: { redirect_uri: location.origin }
     });
 
-    if (!(await c.isAuthenticated())) { location.href = '/index.html'; }
-    const u = await c.getUser(), em = (u?.email || '').toLowerCase(), r = u?.['https://jobteens.co.uk'] || [];
-    if (!ADMINS.includes(em) && !r.includes('admin')) { location.href = 'https://jobteens.co.uk'; }
-
-    dash.style.display = 'block';
-    outBtn.onclick = () => c.logout({ logoutParams: { returnTo: location.origin } });
-
-    let jobs = JSON.parse(localStorage.getItem('jt_jobs') || '[]');
-    const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    const save = () => { localStorage.setItem('jt_jobs', JSON.stringify(jobs)); render(); };
-
-    function render() {
-      cnt.textContent = `${jobs.filter(j => j.active).length}/${jobs.length}`;
-      tb.innerHTML = jobs.length
-        ? jobs.map((j, i) => `<tr><td>${esc(j.title)}</td><td>${esc(j.employer)}</td><td>${esc(j.location)}</td><td>${esc(j.age)}</td><td>£${Number(j.wage).toFixed(2)}</td><td>${j.active ? 'Live' : 'Paused'}</td><td><button type="button" style="background:#475569" onclick="edit(${i})">Edit</button> <button type="button" onclick="tog(${i})">${j.active ? 'Pause' : 'Live'}</button> <button type="button" style="background:#dc2626" onclick="del(${i})">X</button></td></tr>`).join('')
-        : '<tr><td colspan="7" style="text-align:center;color:#64748b">No jobs yet. Add one above or click "Load Live Jobs".</td></tr>';
+    if (!(await c.isAuthenticated())) {
+      location.href = '/index.html';
+    } else {
+      const u = await c.getUser();
+      const em = (u?.email || '').toLowerCase();
+      const r = u?.['https://jobteens.co.uk'] || u?.app_metadata?.roles || [];
+      if (!ADMINS.includes(em) && !r.includes('admin')) {
+        location.href = 'https://jobteens.co.uk';
+      } else {
+        initJobsEditor(c);
+      }
     }
 
-    window.edit = i => { const j = jobs[i]; editIdx.value = i; t.value = j.title; e.value = j.employer; l.value = j.location; a.value = j.age; w.value = j.wage; g.value = (j.tags || []).join(', '); d.value = j.description; subBtn.textContent = 'Save Changes'; canBtn.style.display = 'inline-block'; };
-    canBtn.onclick = () => { f.reset(); editIdx.value = -1; subBtn.textContent = 'Add Job'; canBtn.style.display = 'none'; };
-    window.tog = i => { jobs[i].active = !jobs[i].active; save(); };
-    window.del = i => { if (confirm('Delete job?')) { jobs.splice(i, 1); save(); } };
+    function initJobsEditor(client) {
+      const dash = document.getElementById('dash');
+      const f = document.getElementById('f');
+      const tb = document.getElementById('tb');
+      const cnt = document.getElementById('cnt');
+      const editIdx = document.getElementById('editIdx');
+      const subBtn = document.getElementById('subBtn');
+      const canBtn = document.getElementById('canBtn');
+      const pubBtn = document.getElementById('pubBtn');
+      const ghOwner = document.getElementById('ghOwner');
+      const ghRepo = document.getElementById('ghRepo');
+      const ghToken = document.getElementById('ghToken');
 
-    f.onsubmit = ev => {
-      ev.preventDefault();
-      const idx = +editIdx.value;
-      const item = { id: idx > -1 ? jobs[idx].id : 'job-' + Date.now(), title: t.value.trim(), employer: e.value.trim(), location: l.value.trim(), age: a.value, wage: +w.value, tags: g.value.split(',').map(x => x.trim()).filter(Boolean), description: d.value.trim(), active: idx > -1 ? jobs[idx].active : true };
-      if (idx > -1) jobs[idx] = item; else jobs.unshift(item);
-      canBtn.onclick();
-      save();
-    };
+      dash.style.display = 'block';
+      document.getElementById('outBtn').onclick = () => client.logout({ logoutParams: { returnTo: location.origin } });
 
-    ldBtn.onclick = async () => {
-      try {
-        const m = await import(`https://jobteens.co.uk{Date.now()}`);
-        jobs = (m.jobs || m.default || window.jobsData || []).map(j => ({ active: true, ...j }));
+      const savedGh = getGhConfig();
+      ghOwner.value = savedGh.owner || '';
+      ghRepo.value = savedGh.repo || 'jobteens.co.uk';
+      ghToken.value = savedGh.token || '';
+
+      [ghOwner, ghRepo, ghToken].forEach(el => {
+        el.addEventListener('change', () => {
+          saveGhConfig({ owner: ghOwner.value.trim(), repo: ghRepo.value.trim(), branch: 'main', token: ghToken.value.trim() });
+        });
+      });
+
+      let jobs = JSON.parse(localStorage.getItem('jt_jobs') || '[]');
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      const save = () => { localStorage.setItem('jt_jobs', JSON.stringify(jobs)); render(); };
+
+      function render() {
+        cnt.textContent = `${jobs.filter(j => j.active).length}/${jobs.length}`;
+        tb.innerHTML = jobs.length
+          ? jobs.map((j, i) => `
+            <tr>
+              <td><strong>${esc(j.title)}</strong></td>
+              <td>${esc(j.employer)}</td>
+              <td>${esc(j.location)}</td>
+              <td>${esc(j.age)}</td>
+              <td>£${Number(j.wage || 0).toFixed(2)}</td>
+              <td>${j.active ? 'Live' : 'Paused'}</td>
+              <td style="display:flex;gap:.35rem">
+                <button type="button" style="background:#475569" onclick="editJob(${i})">Edit</button>
+                <button type="button" onclick="toggleJob(${i})">${j.active ? 'Pause' : 'Live'}</button>
+                <button type="button" style="background:#dc2626" onclick="deleteJob(${i})">X</button>
+              </td>
+            </tr>`).join('')
+          : '<tr><td colspan="7" style="text-align:center;color:#64748b">No jobs yet. Add one above or click "Load Live Jobs".</td></tr>';
+      }
+
+      window.editJob = i => {
+        const j = jobs[i];
+        editIdx.value = i;
+        document.getElementById('t').value = j.title || '';
+        document.getElementById('e').value = j.employer || '';
+        document.getElementById('l').value = j.location || '';
+        document.getElementById('a').value = j.age || '16';
+        document.getElementById('w').value = j.wage || '';
+        document.getElementById('g').value = (j.tags || []).join(', ');
+        document.getElementById('d').value = j.description || '';
+        subBtn.textContent = 'Save Changes';
+        canBtn.style.display = 'inline-block';
+      };
+
+      canBtn.onclick = () => {
+        f.reset();
+        editIdx.value = '-1';
+        subBtn.textContent = 'Add Job';
+        canBtn.style.display = 'none';
+      };
+
+      window.toggleJob = i => { jobs[i].active = !jobs[i].active; save(); };
+      window.deleteJob = i => { if (confirm('Delete this job?')) { jobs.splice(i, 1); save(); } };
+
+      f.onsubmit = ev => {
+        ev.preventDefault();
+        const idx = Number(editIdx.value);
+        const item = {
+          id: idx > -1 ? jobs[idx].id : 'job-' + Date.now(),
+          title: document.getElementById('t').value.trim(),
+          employer: document.getElementById('e').value.trim(),
+          location: document.getElementById('l').value.trim(),
+          age: document.getElementById('a').value,
+          wage: Number(document.getElementById('w').value),
+          tags: document.getElementById('g').value.split(',').map(x => x.trim()).filter(Boolean),
+          description: document.getElementById('d').value.trim(),
+          active: idx > -1 ? jobs[idx].active : true
+        };
+        if (idx > -1) jobs[idx] = item;
+        else jobs.unshift(item);
+        canBtn.onclick();
         save();
-      } catch (err) { alert('Could not load live jobs: ' + err.message); }
-    };
+      };
 
-    pubBtn.onclick = async () => {
-      pubBtn.disabled = true; pubBtn.textContent = 'Publishing...';
-      try {
-        const code = `export const jobs = ${JSON.stringify(jobs.filter(j => j.active), null, 2)};\nwindow.jobsData = jobs;\n`;
-        await publishFileToGitHub('assets/js/jobs-data.js', code, 'Update jobs-data.js via Admin Portal');
-        alert('Published! Jobs will update on jobteens.co.uk in ~30 seconds.');
-      } catch (err) { alert('Publish error: ' + err.message + '\n(Set your GitHub details in Website Builder first.)'); }
-      finally { pubBtn.disabled = false; pubBtn.textContent = 'Publish Jobs Live'; }
-    };
+      const buildFileCode = () => {
+        const liveJobs = jobs.filter(j => j.active);
+        return `export const jobs = ${JSON.stringify(liveJobs, null, 2)};\nexport const JOBS = jobs;\nwindow.jobsData = jobs;\n`;
+      };
 
-    render();
+      document.getElementById('ldBtn').onclick = async () => {
+        try {
+          const m = await import(`https://jobteens.co.uk{Date.now()}`);
+          const list = m.jobs || m.JOBS || m.default || window.jobsData || [];
+          jobs = list.map(j => ({ active: true, ...j }));
+          save();
+          alert(`Loaded ${jobs.length} live job(s).`);
+        } catch (err) {
+          alert('Could not load live jobs: ' + err.message);
+        }
+      };
+
+      document.getElementById('dlBtn').onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([buildFileCode()], { type: 'application/javascript' }));
+        a.download = 'jobs-data.js';
+        a.click();
+      };
+
+      pubBtn.onclick = async () => {
+        saveGhConfig({ owner: ghOwner.value.trim(), repo: ghRepo.value.trim(), branch: 'main', token: ghToken.value.trim() });
+        pubBtn.disabled = true;
+        pubBtn.textContent = 'Publishing...';
+        try {
+          await publishFileToGitHub('assets/js/jobs-data.js', buildFileCode(), 'Update jobs-data.js via Admin Portal');
+          alert('Published! Jobs will update on jobteens.co.uk in ~30 seconds.');
+        } catch (err) {
+          alert('Publish error: ' + err.message);
+        } finally {
+          pubBtn.disabled = false;
+          pubBtn.textContent = 'Publish Jobs Live';
+        }
+      };
+
+      render();
+    }
   </script>
 </body>
 </html>
