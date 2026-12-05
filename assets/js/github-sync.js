@@ -1,8 +1,7 @@
-// assets/js/github-sync.js
 const CFG_KEY = 'jt_gh_sync';
 
 export function getGhConfig() {
-  return JSON.parse(localStorage.getItem(CFG_KEY) || '{"owner":"","repo":"","branch":"main","token":""}');
+  return JSON.parse(localStorage.getItem(CFG_KEY) || '{"owner":"","repo":"jobteens.co.uk","branch":"main","token":""}');
 }
 
 export function saveGhConfig(cfg) {
@@ -12,7 +11,7 @@ export function saveGhConfig(cfg) {
 export async function publishFileToGitHub(filePath, contentString, commitMessage) {
   const { owner, repo, branch, token } = getGhConfig();
   if (!owner || !repo || !token) {
-    throw new Error('Please enter your GitHub Username/Org, Repo Name, and Token first.');
+    throw new Error('Enter your GitHub Username/Org, Repo Name, and Token first.');
   }
 
   const apiUrl = `https://github.com{owner}/${repo}/contents/${filePath}`;
@@ -22,20 +21,15 @@ export async function publishFileToGitHub(filePath, contentString, commitMessage
     'Content-Type': 'application/json'
   };
 
-  // 1. Fetch the current file's SHA (required by GitHub API to overwrite an existing file)
   let sha = null;
   const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch || 'main')}`, { headers });
   if (getRes.ok) {
-    const existing = await getRes.json();
-    sha = existing.sha;
+    sha = (await getRes.json()).sha;
   } else if (getRes.status !== 404) {
     throw new Error(`GitHub lookup failed (${getRes.status})`);
   }
 
-  // 2. Base64-encode UTF-8 string safely (handles £ and emojis)
   const base64Content = btoa(unescape(encodeURIComponent(contentString)));
-
-  // 3. Commit the updated file directly to the repo
   const putRes = await fetch(apiUrl, {
     method: 'PUT',
     headers,
@@ -51,6 +45,5 @@ export async function publishFileToGitHub(filePath, contentString, commitMessage
     const err = await putRes.json().catch(() => ({}));
     throw new Error(err.message || `GitHub commit failed (${putRes.status})`);
   }
-
   return await putRes.json();
 }
